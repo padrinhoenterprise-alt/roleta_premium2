@@ -72,11 +72,6 @@ canvas#wheel{width:100%;height:100%;display:block;border-radius:50%;}
   <div class="padrinho">👑 PADRINHO 👑</div>
 </div>
 <script>
-// ============================================================
-// SLOTS — 8 fatias visuais iguais, probabilidade real interna
-// Imagens: salve na mesma pasta com estes nomes exatos:
-//   tiger.png | dragon.png | ox.png | rabbit.png
-// ============================================================
 const slots=[
   {name:'BANCA DE\n50\nREAIS',        pct:10,    dark:'#0d6e20', mid:'#1aaa32', img:''},
   {name:'BANCA DE\n100\nREAIS',       pct:10,    dark:'#991010', mid:'#cc1818', img:''},
@@ -88,142 +83,205 @@ const slots=[
   {name:'50 GIROS\nFORTUNE\nRABBIT', pct:16.75, dark:'#991155', mid:'#cc1877', img:'rabbit.png'},
 ];
 
-const N=slots.length;
-const VS=(2*Math.PI)/N;
-let angle=0,spinning=false;
-const imgCache={};
+const N = slots.length;
+const SLICE_DEG = 360 / N;
+const SLICE_RAD = (2 * Math.PI) / N;
+
+// currentAngle representa a rotação total da roleta em graus
+let currentAngle = 0;
+let spinning = false;
+const imgCache = {};
 
 function loadImages(cb){
-  let pending=0;
-  slots.forEach(sl=>{
-    if(!sl.img)return;
+  let pending = 0;
+  slots.forEach(sl => {
+    if(!sl.img) return;
     pending++;
-    const im=new Image();
-    im.onload=()=>{imgCache[sl.img]=im;pending--;if(pending===0)cb();};
-    im.onerror=()=>{pending--;if(pending===0)cb();};
-    im.src=sl.img;
+    const im = new Image();
+    im.onload = () => { imgCache[sl.img] = im; pending--; if(pending===0) cb(); };
+    im.onerror = () => { pending--; if(pending===0) cb(); };
+    im.src = sl.img;
   });
-  if(pending===0)cb();
+  if(pending === 0) cb();
 }
 
-function draw(extra=0){
-  const cv=document.getElementById('wheel');
-  const ctx=cv.getContext('2d');
-  const S=600,cx=300,cy=300,r=292,ri=30;
+function draw(rotDeg){
+  const cv = document.getElementById('wheel');
+  const ctx = cv.getContext('2d');
+  const S=600, cx=300, cy=300, r=292, ri=28;
   ctx.clearRect(0,0,S,S);
-  const base=(angle+extra)*Math.PI/180-Math.PI/2;
 
-  // fatias
-  slots.forEach((sl,i)=>{
-    const st=base+i*VS,sw=VS,mid=st+sw/2;
-    const g=ctx.createRadialGradient(cx,cy,ri,cx+(r*0.6)*Math.cos(mid),cy+(r*0.6)*Math.sin(mid),r);
-    g.addColorStop(0,sl.mid);g.addColorStop(0.6,sl.mid);g.addColorStop(1,sl.dark);
-    ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,r,st,st+sw);ctx.closePath();
-    ctx.fillStyle=g;ctx.fill();
-    ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+r*Math.cos(st),cy+r*Math.sin(st));
-    ctx.strokeStyle='#c8a000';ctx.lineWidth=3.5;ctx.stroke();
+  // rotDeg: ângulo de rotação atual da roda
+  // A fatia i começa no ângulo: rotDeg*(PI/180) - PI/2 + i*SLICE_RAD
+  const baseRad = rotDeg * Math.PI / 180 - Math.PI / 2;
 
-    // imagem personagem
-    if(sl.img&&imgCache[sl.img]){
-      const im=imgCache[sl.img];
-      const td=r*0.70,imgSize=r*0.26;
-      const ix=cx+td*Math.cos(mid),iy=cy+td*Math.sin(mid);
-      ctx.save();
-      ctx.translate(ix,iy);ctx.rotate(mid+Math.PI/2);
-      ctx.drawImage(im,-imgSize/2,-imgSize/2,imgSize,imgSize);
-      ctx.restore();
-    }
+  // Desenha fatias
+  slots.forEach((sl, i) => {
+    const st = baseRad + i * SLICE_RAD;
+    const sw = SLICE_RAD;
+    const mid = st + sw / 2;
+
+    const g = ctx.createRadialGradient(cx, cy, ri, cx+(r*0.6)*Math.cos(mid), cy+(r*0.6)*Math.sin(mid), r);
+    g.addColorStop(0, sl.mid);
+    g.addColorStop(0.6, sl.mid);
+    g.addColorStop(1, sl.dark);
+
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, r, st, st+sw);
+    ctx.closePath();
+    ctx.fillStyle = g;
+    ctx.fill();
+
+    // divisor dourado
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + r*Math.cos(st), cy + r*Math.sin(st));
+    ctx.strokeStyle = '#c8a000';
+    ctx.lineWidth = 3;
+    ctx.stroke();
   });
 
-  // anel dourado
-  ctx.beginPath();ctx.arc(cx,cy,r,0,2*Math.PI);ctx.strokeStyle='#c8a000';ctx.lineWidth=7;ctx.stroke();
-  ctx.beginPath();ctx.arc(cx,cy,r,0,2*Math.PI);ctx.strokeStyle='rgba(255,255,200,0.1)';ctx.lineWidth=14;ctx.stroke();
+  // anel externo
+  ctx.beginPath(); ctx.arc(cx,cy,r,0,2*Math.PI);
+  ctx.strokeStyle='#c8a000'; ctx.lineWidth=7; ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx,cy,r,0,2*Math.PI);
+  ctx.strokeStyle='rgba(255,255,200,0.1)'; ctx.lineWidth=14; ctx.stroke();
 
-  // hub central
-  ctx.beginPath();ctx.arc(cx,cy,ri,0,2*Math.PI);ctx.fillStyle='#000333';ctx.fill();
-  ctx.strokeStyle='#c8a000';ctx.lineWidth=4;ctx.stroke();
+  // hub
+  ctx.beginPath(); ctx.arc(cx,cy,ri,0,2*Math.PI);
+  ctx.fillStyle='#000333'; ctx.fill();
+  ctx.strokeStyle='#c8a000'; ctx.lineWidth=4; ctx.stroke();
 
-  // textos
-  slots.forEach((sl,i)=>{
-    const st=base+i*VS,sw=VS,mid=st+sw/2;
-    const lines=sl.name.split('\n');
-    const hasPic=sl.img&&imgCache[sl.img];
-    const td=hasPic?r*0.40:r*0.60;
-    const tx=cx+td*Math.cos(mid),ty=cy+td*Math.sin(mid);
-    ctx.save();ctx.translate(tx,ty);ctx.rotate(mid+Math.PI/2);
-    ctx.textAlign='center';ctx.textBaseline='middle';
-    const offsets=lines.length===3?[-15,2,17]:lines.length===2?[-9,9]:[0];
-    lines.forEach((line,li)=>{
-      const fs=li===1?18:9;
-      const col=(li===1&&line.match(/^\d/))?'#FFD700':'#ffffff';
-      const yo=offsets[li]||0;
-      ctx.font=`900 ${fs}px 'Russo One',sans-serif`;
-      ctx.fillStyle='rgba(0,0,0,0.6)';ctx.fillText(line,1.5,yo+1.5);
-      if(li===1&&line.match(/^\d/)){ctx.shadowColor='#ffaa00';ctx.shadowBlur=8;}
-      ctx.fillStyle=col;ctx.fillText(line,0,yo);
-      ctx.shadowBlur=0;
+  // imagens e textos
+  slots.forEach((sl, i) => {
+    const st = baseRad + i * SLICE_RAD;
+    const sw = SLICE_RAD;
+    const mid = st + sw / 2;
+
+    if(sl.img && imgCache[sl.img]){
+      const im = imgCache[sl.img];
+      const td = r * 0.70, imgSize = r * 0.25;
+      const ix = cx + td*Math.cos(mid), iy = cy + td*Math.sin(mid);
+      ctx.save();
+      ctx.translate(ix, iy);
+      ctx.rotate(mid + Math.PI/2);
+      ctx.drawImage(im, -imgSize/2, -imgSize/2, imgSize, imgSize);
+      ctx.restore();
+    }
+
+    const lines = sl.name.split('\n');
+    const hasPic = sl.img && imgCache[sl.img];
+    const td = hasPic ? r*0.40 : r*0.60;
+    const tx = cx + td*Math.cos(mid), ty = cy + td*Math.sin(mid);
+    ctx.save();
+    ctx.translate(tx, ty);
+    ctx.rotate(mid + Math.PI/2);
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    const offsets = lines.length===3 ? [-15,2,17] : lines.length===2 ? [-9,9] : [0];
+    lines.forEach((line, li) => {
+      const fs = li===1 ? 18 : 9;
+      const col = (li===1 && line.match(/^\d/)) ? '#FFD700' : '#ffffff';
+      const yo = offsets[li] || 0;
+      ctx.font = `900 ${fs}px 'Russo One',sans-serif`;
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillText(line, 1.5, yo+1.5);
+      if(li===1 && line.match(/^\d/)){ ctx.shadowColor='#ffaa00'; ctx.shadowBlur=8; }
+      ctx.fillStyle = col; ctx.fillText(line, 0, yo);
+      ctx.shadowBlur = 0;
     });
     ctx.restore();
   });
 }
 
 function drawBulbs(){
-  const cv=document.getElementById('bulbs');
-  if(!cv)return;
-  const ctx=cv.getContext('2d');
-  const S=400,cx=200,cy=200,r=192;
+  const cv = document.getElementById('bulbs');
+  if(!cv) return;
+  const ctx = cv.getContext('2d');
+  const S=400, cx=200, cy=200, r=192;
   ctx.clearRect(0,0,S,S);
   const count=32;
   for(let i=0;i<count;i++){
-    const a=(i/count)*2*Math.PI-Math.PI/2;
-    const bx=cx+r*Math.cos(a),by=cy+r*Math.sin(a);
+    const a=(i/count)*2*Math.PI - Math.PI/2;
+    const bx=cx+r*Math.cos(a), by=cy+r*Math.sin(a);
     const on=i%2===0;
-    ctx.beginPath();ctx.arc(bx,by,5.5,0,2*Math.PI);
-    ctx.fillStyle=on?'#FFD700':'#775500';ctx.fill();
-    if(on){ctx.shadowColor='#ffcc00';ctx.shadowBlur=10;ctx.fill();ctx.shadowBlur=0;}
+    ctx.beginPath(); ctx.arc(bx,by,5.5,0,2*Math.PI);
+    ctx.fillStyle=on?'#FFD700':'#775500'; ctx.fill();
+    if(on){ ctx.shadowColor='#ffcc00'; ctx.shadowBlur=10; ctx.fill(); ctx.shadowBlur=0; }
   }
 }
 
 function buildProbs(){
-  const w=document.getElementById('probs');
-  slots.forEach(s=>{
-    const d=document.createElement('div');d.className='pi';
-    const label=s.name.split('\n').join(' ');
-    d.innerHTML=`<div class="pd" style="background:${s.mid}"></div><span>${label}</span><span class="pp">${s.pct}%</span>`;
+  const w = document.getElementById('probs');
+  slots.forEach(s => {
+    const d = document.createElement('div'); d.className='pi';
+    const label = s.name.split('\n').join(' ');
+    d.innerHTML = `<div class="pd" style="background:${s.mid}"></div><span>${label}</span><span class="pp">${s.pct}%</span>`;
     w.appendChild(d);
   });
 }
 
+// Dado o ângulo de rotação (graus), qual fatia está sob o ponteiro (topo = 270° = -90°)?
+function getFatiaNoTopo(rotDeg){
+  // O ponteiro aponta para cima (ângulo 270° no canvas = -PI/2)
+  // A fatia i ocupa de baseRad + i*SLICE_RAD até baseRad + (i+1)*SLICE_RAD
+  // baseRad = rotDeg*(PI/180) - PI/2
+  // Queremos saber qual fatia contém o ângulo -PI/2 (= topo)
+  // Normalizamos: qual offset dentro da roda aponta para cima?
+  // offset = (270 - rotDeg) mod 360  → índice = floor(offset / SLICE_DEG)
+  const offset = ((270 - rotDeg) % 360 + 360) % 360;
+  return Math.floor(offset / SLICE_DEG) % N;
+}
+
 function spin(){
-  if(spinning)return;
-  spinning=true;
-  document.getElementById('spin-btn').disabled=true;
-  document.getElementById('result').textContent='';
-  const total=slots.reduce((s,o)=>s+o.pct,0);
-  let rand=Math.random()*total,cum=0,ti=0;
-  for(let i=0;i<slots.length;i++){cum+=slots[i].pct;if(rand<cum){ti=i;break;}}
-  const sliceDeg=360/N;
-  const targetCenter=ti*sliceDeg+sliceDeg/2;
-  const spins=6+Math.floor(Math.random()*3);
-  const needed=(360-((angle%360+360)%360)+targetCenter)%360;
-  const totalAngle=spins*360+needed;
-  const dur=5200;let t0=null;
-  function ease(t){return t<0.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;}
+  if(spinning) return;
+  spinning = true;
+  document.getElementById('spin-btn').disabled = true;
+  document.getElementById('result').textContent = '';
+
+  // Sorteia o vencedor pelas probabilidades reais
+  const total = slots.reduce((s,o) => s+o.pct, 0);
+  let rand = Math.random()*total, cum=0, winner=0;
+  for(let i=0;i<slots.length;i++){ cum+=slots[i].pct; if(rand<cum){winner=i;break;} }
+
+  // Calcula quanto girar para que a fatia `winner` fique no topo
+  // Posição atual da fatia winner no topo seria quando offset = winner * SLICE_DEG + SLICE_DEG/2
+  // offset = (270 - rotDeg) mod 360
+  // Queremos: (270 - targetRot) mod 360 = winner*SLICE_DEG + SLICE_DEG/2
+  // targetRot = 270 - winner*SLICE_DEG - SLICE_DEG/2
+  const targetOffset = winner * SLICE_DEG + SLICE_DEG/2;
+  const targetRot = 270 - targetOffset;
+  
+  // Normaliza a diferença para ser positiva (girar para frente)
+  let diff = (targetRot - currentAngle % 360 + 360) % 360;
+  if(diff < 10) diff += 360; // garante pelo menos uma volta parcial
+
+  const spins = 6 + Math.floor(Math.random()*3);
+  const totalAngle = spins*360 + diff;
+  const dur = 5200;
+  let t0 = null;
+
+  function ease(t){ return t<0.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2; }
+
   function step(ts){
-    if(!t0)t0=ts;
-    const p=Math.min((ts-t0)/dur,1);
-    draw(totalAngle*ease(p));
-    if(p<1){requestAnimationFrame(step);}
-    else{
-      angle=(angle+totalAngle)%360;draw();spinning=false;
-      document.getElementById('spin-btn').disabled=false;
-      document.getElementById('result').textContent='🎯 '+slots[ti].name.split('\n').join(' ');
+    if(!t0) t0=ts;
+    const p = Math.min((ts-t0)/dur, 1);
+    draw(currentAngle + totalAngle*ease(p));
+    if(p < 1){
+      requestAnimationFrame(step);
+    } else {
+      currentAngle = (currentAngle + totalAngle) % 360;
+      draw(currentAngle);
+      spinning = false;
+      document.getElementById('spin-btn').disabled = false;
+      // Confirma o vencedor pela posição visual
+      const visual = getFatiaNoTopo(currentAngle);
+      document.getElementById('result').textContent = '🎯 ' + slots[visual].name.split('\n').join(' ');
     }
   }
   requestAnimationFrame(step);
 }
 
-loadImages(()=>{draw();});
+loadImages(() => { draw(currentAngle); });
 drawBulbs();
 buildProbs();
 </script>
